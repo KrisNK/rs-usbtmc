@@ -29,15 +29,10 @@ pub fn write(
     }
 
     // count the number of transactions to do
-    let num_transactions: usize = match data.len() % misc::APPLICATION_BUFFER_SIZE as usize {
-        // the data is exactly sized to the application buffer size
-        0 => data.len() / misc::APPLICATION_BUFFER_SIZE as usize,
-        // the last transaction will be less big than the application buffer size (which is fine)
-        _ => data.len() / misc::APPLICATION_BUFFER_SIZE as usize + 1,
-    };
+    let transaction_index_max: usize = data.len() / misc::APPLICATION_BUFFER_SIZE as usize;
 
     // Seperate the data into transactions to send
-    for (transaction_number, transaction) in data
+    for (transaction_index, transaction) in data
         .chunks(misc::APPLICATION_BUFFER_SIZE as usize)
         .enumerate()
     {
@@ -45,7 +40,7 @@ pub fn write(
         let header = device_dependent_msg_out_header(
             btag.get(),
             transaction.len() as u32,
-            transaction_number + 1 == num_transactions,
+            transaction_index == transaction_index_max,
         )?;
 
         // setup a vector with the header and the transaction data
