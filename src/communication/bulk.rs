@@ -141,12 +141,15 @@ pub fn read(
     // the total size divisible by 4. Null bytes are added as padding.
 
     // get the position where null byte padding begins
-    let padding_start_pos = output_data[output_data.len()-4..]
+    let padding_start_pos = output_data[match output_data.len() > 4 {
+        true => output_data.len() - 4,
+        false => 0,
+    }..]
         .iter()
         .rev()
         .position(|v| *v != 0x00)
         .unwrap_or(0);
-    let padding_start_pos = padding_start_pos + (output_data.len() - 4);
+    let padding_start_pos = output_data.len() - padding_start_pos;
     // remove the null bytes from the data
     output_data.drain(padding_start_pos..);
 
