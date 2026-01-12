@@ -56,9 +56,12 @@ pub fn write(
         for transfer in data.chunks(bulk_out_endpoint.max_packet_size as usize) {
             // add padding to the transfer if required
             let mut transfer = Vec::from(transfer);
-            let padding = transfer.len() % 4;
+
+            if transfer.len() % 4 != 0 {
+                let padding = 4 - transfer.len() % 4;
             for _ in 0..padding {
                 transfer.push(0x00)
+                }
             }
 
             // execute the transfer
