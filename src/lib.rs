@@ -300,16 +300,15 @@ impl Drop for UsbtmcClient {
     fn drop(&mut self) {
         // RESET THE CONFIGURATION
         // Release the interface
-        self.handle
+        let _ = self.handle
             .borrow()
-            .release_interface(self.mode.interface_number)
-            .expect("failed to release device usb interface");
+            .release_interface(self.mode.interface_number);
+
         // Reattach the kernel driver if it was disconnected
         if self.mode.has_kernel_driver {
-            self.handle
+            let _ = self.handle
                 .borrow()
-                .attach_kernel_driver(self.mode.interface_number)
-                .expect("failed to attach kernel driver to usb device");
+                .attach_kernel_driver(self.mode.interface_number);
         };
     }
 }
