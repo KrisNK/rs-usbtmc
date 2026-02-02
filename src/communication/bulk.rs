@@ -29,15 +29,10 @@ pub fn write(
     }
 
     // count the number of transactions to do
-    let num_transactions: usize = match data.len() % misc::APPLICATION_BUFFER_SIZE as usize {
-        // the data is exactly sized to the application buffer size
-        0 => data.len() / misc::APPLICATION_BUFFER_SIZE as usize,
-        // the last transaction will be less big than the application buffer size (which is fine)
-        _ => data.len() / misc::APPLICATION_BUFFER_SIZE as usize + 1,
-    };
+    let transaction_index_max: usize = data.len() / misc::APPLICATION_BUFFER_SIZE as usize;
 
     // Seperate the data into transactions to send
-    for (transaction_number, transaction) in data
+    for (transaction_index, transaction) in data
         .chunks(misc::APPLICATION_BUFFER_SIZE as usize)
         .enumerate()
     {
@@ -45,7 +40,7 @@ pub fn write(
         let header = device_dependent_msg_out_header(
             btag.get(),
             transaction.len() as u32,
-            transaction_number + 1 == num_transactions,
+            transaction_index == transaction_index_max,
         )?;
 
         // setup a vector with the header and the transaction data
@@ -56,9 +51,12 @@ pub fn write(
         for transfer in data.chunks(bulk_out_endpoint.max_packet_size as usize) {
             // add padding to the transfer if required
             let mut transfer = Vec::from(transfer);
-            let padding = transfer.len() % 4;
+
+            if transfer.len() % 4 != 0 {
+                let padding = 4 - transfer.len() % 4;
             for _ in 0..padding {
                 transfer.push(0x00)
+                }
             }
 
             // execute the transfer
@@ -103,7 +101,7 @@ pub fn read(
     };
     let request_header = request_device_dependent_msg_in_header(
         btag.get(),
-        bulk_in_endpoint.max_packet_size as u32,
+        misc::APPLICATION_BUFFER_SIZE,
         term_char,
     )?;
 
@@ -111,7 +109,7 @@ pub fn read(
     let mut output_data: Vec<u8> = Vec::new();
 
     let mut buffer: Vec<u8> =
-        vec![0x00; bulk_in_endpoint.max_packet_size as usize + misc::USBTMC_HEADER_SIZE];
+        vec![0x00; misc::APPLICATION_BUFFER_SIZE as usize + misc::USBTMC_HEADER_SIZE];
 
     // READING LOOP
     // ==========
@@ -143,12 +141,15 @@ pub fn read(
     // the total size divisible by 4. Null bytes are added as padding.
 
     // get the position where null byte padding begins
-    let padding_start_pos = output_data[output_data.len()-4..]
+    let padding_start_pos = output_data[match output_data.len() > 4 {
+        true => output_data.len() - 4,
+        false => 0,
+    }..]
         .iter()
         .rev()
         .position(|v| *v != 0x00)
         .unwrap_or(0);
-    let padding_start_pos = padding_start_pos + (output_data.len() - 4);
+    let padding_start_pos = output_data.len() - padding_start_pos;
     // remove the null bytes from the data
     output_data.drain(padding_start_pos..);
 
